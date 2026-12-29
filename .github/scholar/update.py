@@ -248,7 +248,11 @@ def read_serpapi(session: requests.Session, key: str) -> tuple[dict, str]:
     if response.status_code != 200 or data.get("error"):
         message = str(data.get("error") or response.text[:160]).replace(key, "***")
         raise Blocked(f"SerpApi HTTP {response.status_code}: {message}")
-    return parse_serpapi(data), "SerpApi Google Scholar Author API"
+    try:
+        return parse_serpapi(data), "SerpApi Google Scholar Author API"
+    except ParseError as exc:  # show the shape we got, so the parser can be adjusted
+        shape = json.dumps(data.get("cited_by"))[:300].replace(key, "***")
+        raise ParseError(f"{exc}. Response keys: {sorted(data)}; cited_by: {shape}") from None
 
 
 def parse_serpapi(data: dict) -> dict:
