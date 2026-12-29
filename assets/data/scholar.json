@@ -1,0 +1,329 @@
+{
+  "source": "Google Scholar",
+  "profile_url": "https://scholar.google.com/citations?user=yQdDY5QAAAAJ&hl=en",
+  "updated": "2026-12-29",
+  "profile": {
+    "name": "Nitin Lohan",
+    "affiliation": "Department of Earth and Atmospheric Sciences, National Institute of Technology Rourkela, India"
+  },
+  "metrics": {
+    "citations": {
+      "all": 52,
+      "recent": 52
+    },
+    "h_index": {
+      "all": 3,
+      "recent": 3
+    },
+    "i10_index": {
+      "all": 2,
+      "recent": 2
+    },
+    "recent_since": 2021
+  },
+  "citations_per_year": [
+    {
+      "year": 2025,
+      "citations": 15
+    },
+    {
+      "year": 2026,
+      "citations": 35
+    }
+  ],
+  "publications": [
+    {
+      "title": "Analyzing an extreme rainfall event in Himachal Pradesh, India, to contribute to sustainable development",
+      "authors": "N Lohan, S Kumar, V Singh, RP Gupta, G Tiwari",
+      "venue": "Sustainability 17 (5), 2115",
+      "year": 2025,
+      "citations": 20,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:Tyk-4Ss8FVUC",
+      "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=8086724594754071739,8403384237857577393",
+      "site_id": "sus2025"
+    },
+    {
+      "title": "Validation and diagnostic study of cloudburst events over the Himalayan region using IMDAA and ERA5",
+      "authors": "N Lohan, A Routray, R Kumar, BK Mahala, S Kumar",
+      "venue": "Geomatics, Natural Hazards and Risk 16 (1), 2446589",
+      "year": 2025,
+      "citations": 17,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:2osOgNQ5qMEC",
+      "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=10960145688406068062",
+      "site_id": "gnhr2025"
+    },
+    {
+      "title": "Severe storms in changing climate scenario with a distinctive emphasis on South Asia and India",
+      "authors": "J Panda, D Paul, A Sarkar, A Mukherjee, I Bhasi, G Tom, S Das, N Lohan, ...",
+      "venue": "Severe storms: anatomy, early warning systems and aftermath in changing …",
+      "year": 2025,
+      "citations": 9,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:zYLM7Y9cAGgC",
+      "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=18014323690831447674",
+      "site_id": "chap2025"
+    },
+    {
+      "title": "Comparison of characteristics associated with super cyclonic storm ‘Amphan’ using numerical model WRF-ARW analysis and ERA5 reanalysis",
+      "authors": "A Kumar, S Kumar, N Kumar, N Lohan, R Bhatla",
+      "venue": "Journal of Indian Geophysical Union 28 (2), 99-107",
+      "year": 2024,
+      "citations": 3,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:u-x6o8ySG0sC",
+      "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=18403128129893761515",
+      "site_id": "jigu2024"
+    },
+    {
+      "title": "Diagnostic Study of Monsoon-Linked Rainfall Events: Unraveling the Role of Monsoon Low Pressure Systems across the Indian Subcontinent",
+      "authors": "N Lohan, DR Pattanaik, S Kumar, RK Giri",
+      "venue": "Earth Systems and Environment 9 (4), 3651-3664",
+      "year": 2025,
+      "citations": 1,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:eQOLeE2rZwMC",
+      "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=17756273026772965275",
+      "site_id": "ese2025"
+    },
+    {
+      "title": "Diagnostic Study of Thunderstorms Over Uttar Pradesh, India",
+      "authors": "N Kumar, S Kumar, B Panda, A Routray, N Kumari, N Lohan",
+      "venue": "2025 International Conference on Cognitive Computing in Engineering …",
+      "year": 2025,
+      "citations": 1,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:W7OEmFMy1HYC",
+      "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=14731420759789761806",
+      "site_id": "ieee2025"
+    },
+    {
+      "title": "Evaluation of INSAT-3DR sounder derived wind index using radiosonde observation over India: N. Singh et al.",
+      "authors": "N Singh, M Vinayak Shukla, N Lohan, AK Mitra, RK Giri",
+      "venue": "Theoretical and Applied Climatology 156 (1), 58",
+      "year": 2025,
+      "citations": 1,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:u5HHmVD_uO8C",
+      "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=13952872239203028608",
+      "site_id": "taac2025"
+    },
+    {
+      "title": "How Spectral Bias in Machine-Learning Forecast Emulators Propagates Through the Data-Assimilation Cycle: A Linear–Gaussian Spectral Theory",
+      "authors": "N Lohan, P Goel, S Kumar, RK Giri, FFB Hasher, DG Kaskaoutis, M Zhran",
+      "venue": "Entropy",
+      "year": 2026,
+      "citations": 0,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:5nxA0vEk-isC",
+      "cites_url": null,
+      "site_id": null
+    },
+    {
+      "title": "WRF modeling and reanalysis study of two extreme rainfall events in Uttarakhand, Himalayas",
+      "authors": "K Patel, SS Patel, N Lohan, V Singh, A Choudhary",
+      "venue": "Physics and Chemistry of the Earth, Parts A/B/C, 104914",
+      "year": 2026,
+      "citations": 0,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:hqOjcs7Dif8C",
+      "cites_url": null,
+      "site_id": null
+    },
+    {
+      "title": "Reorganization of the Spatial Dependence Structure of Indian Summer Monsoon Rainfall Extremes, 1951–2025",
+      "authors": "N Lohan, S Kumar, FF Ben Hasher, M Zhran",
+      "venue": "Atmosphere 17 (9), 892",
+      "year": 2026,
+      "citations": 0,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:UebtZRa9Y70C",
+      "cites_url": null,
+      "site_id": "atm2026"
+    },
+    {
+      "title": "Reanalysis dataset-driven assessment of super cyclonic storm Fani and extremely severe cyclonic storm Amphan over the Bay of Bengal, India",
+      "authors": "A Kumar, R Nupur, N Kumar, S Kumar, N Lohan",
+      "venue": "Journal of Indian Geophysical Union 30 (5), 392-402",
+      "year": 2026,
+      "citations": 0,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:0EnyYjriUFMC",
+      "cites_url": null,
+      "site_id": null
+    },
+    {
+      "title": "Simulation of Heatwave Event using WRF Model across Uttar Pradesh, India",
+      "authors": "N Kumari, N Singh, B Panda, V Singh, N Kumar, N Lohan",
+      "venue": "2026 2nd International Conference on Cognitive Computing in Engineering …",
+      "year": 2026,
+      "citations": 0,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:_FxGoFyzp5QC",
+      "cites_url": null,
+      "site_id": "ieee2026"
+    },
+    {
+      "title": "Estimating the Influence of Cumulus Parametrization Schemes in Simulation of Super Cyclonic Storm ‘Amphan’Over The Bay of Bengal Using WRF-ARW Model",
+      "authors": "A Kumar, S Kumar, N Kumar, N Lohan, R Nupur",
+      "venue": "Indian Journal of Pure & Applied Physics (IJPAP) 63 (10)",
+      "year": 2025,
+      "citations": 0,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:WF5omc3nYNoC",
+      "cites_url": null,
+      "site_id": "ijpap2025"
+    },
+    {
+      "title": "On the Analysis of a Very Severe Cyclonic Storm Nilofar Over the Arabian",
+      "authors": "N Lohan, G Tiwari, S Kumar, A Routray",
+      "venue": "Mathematical Modeling, Applied Analysis and Computational Methods: ICAIM …",
+      "year": 2025,
+      "citations": 0,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:LkGwnXOMwfcC",
+      "cites_url": null,
+      "site_id": "icaim2023"
+    },
+    {
+      "title": "Dynamical Diagnostics of the Prolonged May-June 2024 Heatwave Over India: Evaluation and Validation using IMD’s GFS Model.",
+      "authors": "HB Amat, N Lohan, DR Pattanaik",
+      "venue": "EGU25",
+      "year": 2025,
+      "citations": 0,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:Y0pCki6q_DkC",
+      "cites_url": null,
+      "site_id": null
+    },
+    {
+      "title": "On the Analysis of a Very Severe Cyclonic Storm Nilofar Over the Arabian Sea: A Numerical Weather Prediction Model Study",
+      "authors": "N Lohan, G Tiwari, S Kumar, A Routray",
+      "venue": "International Conference on Applied and Industrial Mathematics, 157-169",
+      "year": 2023,
+      "citations": 0,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:YsMSGLbcyi4C",
+      "cites_url": null,
+      "site_id": "icaim2023"
+    },
+    {
+      "title": "A Study of the Long-term Trend of Methane Emission over the Indian Region during 1970-2020",
+      "authors": "N Lohan, S Kumar, P Mishra, S Kumar, RK Giri",
+      "venue": "VayuMandal 49 (2), 26-33",
+      "year": 2023,
+      "citations": 0,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:UeHWp8X0CEIC",
+      "cites_url": null,
+      "site_id": "vm2023"
+    },
+    {
+      "title": "Assessing Long-Term Trends in Aerosol Optical Depth and Emissions over the Indian Region",
+      "authors": "S Kumar, N Lohan, A Lodh, P Mishra, V Singh, A Routray, J PANDA",
+      "venue": "Frontiers in Environmental Science 14, 1905601, 0",
+      "year": null,
+      "citations": 0,
+      "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:Se3iqnhoufwC",
+      "cites_url": null,
+      "site_id": null
+    }
+  ],
+  "site": {
+    "by_id": {
+      "atm2026": {
+        "citations": 0,
+        "cites_url": null,
+        "entries": 1
+      },
+      "chap2025": {
+        "citations": 9,
+        "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=18014323690831447674",
+        "entries": 1
+      },
+      "ese2025": {
+        "citations": 1,
+        "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=17756273026772965275",
+        "entries": 1
+      },
+      "gnhr2025": {
+        "citations": 17,
+        "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=10960145688406068062",
+        "entries": 1
+      },
+      "icaim2023": {
+        "citations": 0,
+        "cites_url": null,
+        "entries": 2
+      },
+      "ieee2025": {
+        "citations": 1,
+        "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=14731420759789761806",
+        "entries": 1
+      },
+      "ieee2026": {
+        "citations": 0,
+        "cites_url": null,
+        "entries": 1
+      },
+      "ijpap2025": {
+        "citations": 0,
+        "cites_url": null,
+        "entries": 1
+      },
+      "jigu2024": {
+        "citations": 3,
+        "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=18403128129893761515",
+        "entries": 1
+      },
+      "sus2025": {
+        "citations": 20,
+        "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=8086724594754071739,8403384237857577393",
+        "entries": 1
+      },
+      "taac2025": {
+        "citations": 1,
+        "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=13952872239203028608",
+        "entries": 1
+      },
+      "vm2023": {
+        "citations": 0,
+        "cites_url": null,
+        "entries": 1
+      }
+    },
+    "new": [
+      {
+        "title": "How Spectral Bias in Machine-Learning Forecast Emulators Propagates Through the Data-Assimilation Cycle: A Linear–Gaussian Spectral Theory",
+        "authors": "N Lohan, P Goel, S Kumar, RK Giri, FFB Hasher, DG Kaskaoutis, M Zhran",
+        "venue": "Entropy",
+        "year": 2026,
+        "citations": 0,
+        "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:5nxA0vEk-isC",
+        "cites_url": null
+      },
+      {
+        "title": "WRF modeling and reanalysis study of two extreme rainfall events in Uttarakhand, Himalayas",
+        "authors": "K Patel, SS Patel, N Lohan, V Singh, A Choudhary",
+        "venue": "Physics and Chemistry of the Earth, Parts A/B/C, 104914",
+        "year": 2026,
+        "citations": 0,
+        "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:hqOjcs7Dif8C",
+        "cites_url": null
+      },
+      {
+        "title": "Reanalysis dataset-driven assessment of super cyclonic storm Fani and extremely severe cyclonic storm Amphan over the Bay of Bengal, India",
+        "authors": "A Kumar, R Nupur, N Kumar, S Kumar, N Lohan",
+        "venue": "Journal of Indian Geophysical Union 30 (5), 392-402",
+        "year": 2026,
+        "citations": 0,
+        "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:0EnyYjriUFMC",
+        "cites_url": null
+      },
+      {
+        "title": "Dynamical Diagnostics of the Prolonged May-June 2024 Heatwave Over India: Evaluation and Validation using IMD’s GFS Model.",
+        "authors": "HB Amat, N Lohan, DR Pattanaik",
+        "venue": "EGU25",
+        "year": 2025,
+        "citations": 0,
+        "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:Y0pCki6q_DkC",
+        "cites_url": null
+      },
+      {
+        "title": "Assessing Long-Term Trends in Aerosol Optical Depth and Emissions over the Indian Region",
+        "authors": "S Kumar, N Lohan, A Lodh, P Mishra, V Singh, A Routray, J PANDA",
+        "venue": "Frontiers in Environmental Science 14, 1905601, 0",
+        "year": null,
+        "citations": 0,
+        "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:Se3iqnhoufwC",
+        "cites_url": null
+      }
+    ],
+    "not_on_scholar": [],
+    "publication_count": 17
+  }
+}
