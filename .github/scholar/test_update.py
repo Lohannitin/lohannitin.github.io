@@ -246,6 +246,13 @@ class SerpApiTests(unittest.TestCase):
         self.assertEqual(first["cites_url"], "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=111")
         self.assertEqual((last["citations"], last["cites_url"]), (0, None))
 
+    def test_venue_without_year_and_page_numbers_kept(self):
+        self.data["articles"][0].update({"year": "", "publication": "Frontiers in Environmental Science 14, 1905601, 0"})
+        self.data["articles"][1].update({"publication": "Physics and Chemistry of the Earth, Parts A/B/C, 104914"})
+        pubs = U.parse_serpapi(self.data)["publications"]
+        self.assertEqual((pubs[0]["venue"], pubs[0]["year"]), ("Frontiers in Environmental Science 14, 1905601", None))
+        self.assertEqual(pubs[1]["venue"], "Physics and Chemistry of the Earth, Parts A/B/C, 104914")
+
     def test_missing_table_raises(self):
         self.data["cited_by"] = {}
         with self.assertRaises(U.ParseError):

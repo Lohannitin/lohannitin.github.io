@@ -282,8 +282,8 @@ def parse_serpapi(data: dict) -> dict:
     for article in data.get("articles") or []:
         year = _int(str(article.get("year") or ""))
         venue = str(article.get("publication") or "")
-        if year:
-            venue = re.sub(rf",\s*{year}\s*$", "", venue)  # SerpApi repeats the year at the end
+        # SerpApi repeats the year at the end of the venue, or ", 0" when Scholar has no year.
+        venue = re.sub(rf",\s*{year or 0}\s*$", "", venue)
         cites = article.get("cited_by") or {}
         publications.append({
             "title": str(article.get("title") or ""),
