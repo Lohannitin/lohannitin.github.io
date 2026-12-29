@@ -6,12 +6,20 @@ publications.html changes. The website reads the JSON file to show citations,
 h-index, i10-index, citations per year, "Cited by" counts per paper and papers
 that are on Google Scholar but not yet listed on the site.
 
+Where the data comes from:
+- If the SERPAPI_KEY environment variable is set (a GitHub Actions secret), the
+  profile is read through SerpApi's Google Scholar Author API. Google Scholar
+  refuses requests from GitHub's servers (HTTP 403), so this is the dependable
+  route for the scheduled workflow.
+- Otherwise the public profile page is read directly. The script reads Google
+  Scholar's robots.txt first and fetches only URLs the rules allow (RFC 9309
+  matching: longest rule wins, Allow wins ties). A refusal (HTTP 403/429 or a
+  CAPTCHA) is respected: no retries, no workarounds.
+
 How it behaves:
-- It reads Google Scholar's robots.txt first and fetches only a profile URL that
-  the robots rules allow (RFC 9309 matching: longest rule wins, Allow wins ties).
-- If Scholar blocks the request (CAPTCHA, HTTP 429, ...), the previous data is
-  kept. The run fails only once the data is more than MAX_STALE_DAYS old, so a
-  short outage stays quiet but a long one shows up as a failed workflow run.
+- If the source refuses or fails, the previous data is kept. The run fails only
+  once the data is more than MAX_STALE_DAYS old, so a short outage stays quiet
+  but a long one shows up as a failed workflow run.
 - If the page loads but its layout is not what the parser expects, the run
   fails and prints diagnostics, because the parser then needs updating.
 - The JSON is rewritten only when the data changed, or at least every
@@ -44,8 +52,9 @@ SCHOLAR_USER = "yQdDY5QAAAAJ"
 EXPECTED_NAME = "Lohan"  # sanity check: the profile we parse must be this one
 BASE = "https://scholar.google.com"
 PROFILE_URL = f"{BASE}/citations?user={SCHOLAR_USER}&hl=en"
-# Preferred first: one request returns up to 100 papers instead of 20.
-CANDIDATE_URLS = [f"{PROFILE_URL}&pagesize=100", PROFILE_URL]
+# The plain profile page first (it lists 20 papers); the longer list only if needed.
+CANDIDATE_URLS = [PROFILE_URL, f"{PROFILE_URL}&pagesize=100"]
+SERPAPI_URL = "https://serpapi.com/search.json"
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = REPO_ROOT / "assets" / "data" / "scholar.json"
@@ -53,7 +62,8 @@ PUBS_HTML = REPO_ROOT / "publications.html"
 
 HEARTBEAT_DAYS = 7
 MAX_STALE_DAYS = 30
-RETRY_WAITS = (20, 60)  # seconds between attempts
+RETRY_WAITS = (20, 60)  # seconds between attempts after a network or server error
+RETRYABLE_STATUS = {500, 502, 503, 504}
 USER_AGENT = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 IN_ACTIONS = os.environ.get("GITHUB_ACTIONS") == "true"
@@ -157,8 +167,18 @@ def looks_blocked(response: requests.Response) -> bool:
                ("captcha", "unusual traffic", "not a robot", "automated queries"))
 
 
+def describe(response) -> str:
+    """Status, page title and the start of the text, for the run log."""
+    soup = BeautifulSoup(response.text or "", "html.parser")
+    title = _text(soup.title) if soup.title else ""
+    snippet = " ".join(soup.get_text(" ", strip=True).split())[:160]
+    status = f"HTTP {response.status_code}" if response.status_code != 200 else "challenge page"
+    return f"{status} at {response.url}; page title {title!r}; text {snippet!r}"
+
+
 def fetch(session: requests.Session, url: str) -> requests.Response:
-    """GET with retries. Raises Blocked when Scholar keeps refusing."""
+    """GET the page. A refusal (403, 429, CAPTCHA) raises Blocked at once: no retries.
+    Network and server errors are retried after RETRY_WAITS."""
     problem = ""
     for attempt in range(len(RETRY_WAITS) + 1):
         if attempt:
@@ -170,14 +190,14 @@ def fetch(session: requests.Session, url: str) -> requests.Response:
             continue
         if response.status_code == 200 and not looks_blocked(response):
             return response
-        problem = (f"HTTP {response.status_code}" if response.status_code != 200
-                   else "CAPTCHA / unusual-traffic page")
-        problem += f" at {response.url}"
+        problem = describe(response)
+        if response.status_code not in RETRYABLE_STATUS:
+            break
     raise Blocked(problem)
 
 
-def choose_profile_url(session: requests.Session) -> str:
-    """Return the first candidate URL that robots.txt allows."""
+def allowed_profile_urls(session: requests.Session) -> list[str]:
+    """The candidate URLs that robots.txt allows, in order of preference."""
     try:
         response = session.get(f"{BASE}/robots.txt", timeout=30)
     except requests.RequestException as exc:
@@ -188,10 +208,92 @@ def choose_profile_url(session: requests.Session) -> str:
         groups = parse_robots(response.text)
     else:
         raise Blocked(f"robots.txt answered HTTP {response.status_code}")
-    for url in CANDIDATE_URLS:
-        if robots_allows(groups, path_of(url)):
-            return url
-    raise PermissionError("Google Scholar's robots.txt does not allow fetching the profile page")
+    urls = [url for url in CANDIDATE_URLS if robots_allows(groups, path_of(url))]
+    print(f"robots.txt: HTTP {response.status_code}; allowed: {urls or 'none'}")
+    if not urls:
+        raise PermissionError("Google Scholar's robots.txt does not allow fetching the profile page")
+    return urls
+
+
+def read_direct(session: requests.Session) -> tuple[dict, str]:
+    """Read the public profile page (and the 100-paper page only if 20 rows came back)."""
+    urls = allowed_profile_urls(session)
+    html = fetch(session, urls[0]).text
+    try:
+        profile = parse_profile(html)
+    except ParseError as exc:
+        raise ParseError(f"{exc}. {_diagnose(html)}") from exc
+    if len(profile["publications"]) >= 20 and len(urls) > 1:
+        try:
+            profile = parse_profile(fetch(session, urls[1]).text)
+        except (Blocked, ParseError) as exc:
+            annotate("warning", f"Only the first 20 papers were read ({exc})", "Scholar")
+    return profile, urls[0]
+
+
+# --------------------------------------------------------------------------- SerpApi
+
+def read_serpapi(session: requests.Session, key: str) -> tuple[dict, str]:
+    """Read the profile through SerpApi's Google Scholar Author API."""
+    params = {"engine": "google_scholar_author", "author_id": SCHOLAR_USER,
+              "hl": "en", "num": 100, "api_key": key}
+    try:
+        response = session.get(SERPAPI_URL, params=params, timeout=60)
+    except requests.RequestException as exc:
+        raise Blocked(f"SerpApi network error: {str(exc).replace(key, '***')}") from None
+    try:
+        data = response.json()
+    except ValueError:
+        data = {}
+    if response.status_code != 200 or data.get("error"):
+        message = str(data.get("error") or response.text[:160]).replace(key, "***")
+        raise Blocked(f"SerpApi HTTP {response.status_code}: {message}")
+    return parse_serpapi(data), "SerpApi Google Scholar Author API"
+
+
+def parse_serpapi(data: dict) -> dict:
+    author = data.get("author") or {}
+    cited_by = data.get("cited_by") or {}
+    names = {"citations": "citations", "h_index": "h_index", "i10_index": "i10_index"}
+    metrics: dict = {}
+    since = None
+    for row in cited_by.get("table") or []:
+        for key, values in (row or {}).items():
+            if key not in names or not isinstance(values, dict):
+                continue
+            recent_key = next((k for k in values if str(k).startswith("since_")), None)
+            metrics[names[key]] = {"all": _int(str(values.get("all", 0))),
+                                   "recent": _int(str(values.get(recent_key, 0))) if recent_key else 0}
+            if recent_key and _int(recent_key):
+                since = _int(recent_key)
+    if set(metrics) != set(names.values()):
+        raise ParseError(f"SerpApi citation table not recognised (found {sorted(metrics)})")
+    metrics["recent_since"] = since
+
+    per_year = sorted(({"year": _int(str(g.get("year"))), "citations": _int(str(g.get("citations", 0)))}
+                       for g in cited_by.get("graph") or [] if _int(str(g.get("year")))),
+                      key=lambda g: g["year"])
+
+    publications = []
+    for article in data.get("articles") or []:
+        year = _int(str(article.get("year") or ""))
+        venue = str(article.get("publication") or "")
+        if year:
+            venue = re.sub(rf",\s*{year}\s*$", "", venue)  # SerpApi repeats the year at the end
+        cites = article.get("cited_by") or {}
+        publications.append({
+            "title": str(article.get("title") or ""),
+            "authors": str(article.get("authors") or ""),
+            "venue": venue,
+            "year": year or None,
+            "citations": _int(str(cites.get("value") or 0)),
+            "url": _link(article.get("link")),
+            "cites_url": _link(cites.get("link")),
+        })
+    if not publications:
+        raise ParseError("SerpApi returned no articles")
+    return {"name": str(author.get("name") or ""), "affiliation": str(author.get("affiliations") or ""),
+            "metrics": metrics, "citations_per_year": per_year, "publications": publications}
 
 
 # --------------------------------------------------------------------------- parsing
@@ -429,38 +531,46 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="fetch and report, but write nothing")
     parser.add_argument("--html", type=Path, help="parse a saved profile page instead of fetching")
+    parser.add_argument("--serpapi-json", type=Path, help="parse a saved SerpApi response instead of fetching")
     parser.add_argument("--pubs-html", type=Path, default=PUBS_HTML)
     parser.add_argument("--data", type=Path, default=DATA_PATH)
     parser.add_argument("--today", type=dt.date.fromisoformat, default=dt.datetime.now(dt.timezone.utc).date())
     args = parser.parse_args(argv)
 
     existing = load_existing(args.data)
+    key = os.environ.get("SERPAPI_KEY", "").strip()
     try:
         if args.html:
             html = args.html.read_text(encoding="utf-8")
             source = str(args.html)
+            try:
+                profile = parse_profile(html)
+            except ParseError as exc:
+                raise ParseError(f"{exc}. {_diagnose(html)}") from exc
+        elif args.serpapi_json:
+            profile, source = parse_serpapi(json.loads(args.serpapi_json.read_text(encoding="utf-8"))), str(args.serpapi_json)
+        elif key:
+            profile, source = read_serpapi(make_session(), key)
         else:
-            session = make_session()
-            source = choose_profile_url(session)
-            html = fetch(session, source).text
-        profile = parse_profile(html)
+            profile, source = read_direct(make_session())
         if EXPECTED_NAME.lower() not in profile["name"].lower():
             raise ParseError(f"unexpected profile name {profile['name']!r}")
     except Blocked as exc:
         age = age_in_days(existing, args.today)
+        hint = "" if key else (" Google Scholar refuses requests from GitHub's servers; add a SERPAPI_KEY "
+                               "repository secret to read the profile through SerpApi instead.")
         if age is None or age > MAX_STALE_DAYS:
-            annotate("error", f"Google Scholar blocked the request ({exc}) and the saved data is "
-                              f"{'missing' if age is None else f'{age} days old'}.", "Scholar blocked")
+            annotate("error", f"Could not read the profile ({exc}) and the saved data is "
+                              f"{'missing' if age is None else f'{age} days old'}.{hint}", "Scholar blocked")
             return 1
-        annotate("warning", f"Google Scholar blocked the request ({exc}); keeping data from "
-                            f"{existing['updated']} ({age} days old).", "Scholar blocked")
+        annotate("warning", f"Could not read the profile ({exc}); keeping data from "
+                            f"{existing['updated']} ({age} days old).{hint}", "Scholar blocked")
         return 0
     except PermissionError as exc:
         annotate("error", str(exc), "robots.txt")
         return 1
     except ParseError as exc:
-        diagnostics = _diagnose(html if "html" in locals() else "")
-        annotate("error", f"Could not read the profile page: {exc}. {diagnostics}", "Scholar layout changed?")
+        annotate("error", f"Could not read the profile: {exc}", "Scholar layout changed?")
         return 1
 
     cards = site_cards(args.pubs_html.read_text(encoding="utf-8"))

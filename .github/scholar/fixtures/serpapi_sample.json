@@ -1,0 +1,49 @@
+{
+  "_comment": "SYNTHETIC TEST FIXTURE shaped like a SerpApi google_scholar_author response. Numbers follow the September 2026 profile screenshot; it was not downloaded from SerpApi.",
+  "search_metadata": {"status": "Success"},
+  "author": {
+    "name": "Nitin Lohan",
+    "affiliations": "G. L. Bajaj Institute of Technology and Management, Greater Noida, India",
+    "email": "Verified email at glbitm.ac.in"
+  },
+  "articles": [
+    {
+      "title": "Analyzing an extreme rainfall event in Himachal Pradesh, India, to contribute to sustainable development",
+      "link": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&citation_for_view=yQdDY5QAAAAJ:aaaa",
+      "citation_id": "yQdDY5QAAAAJ:aaaa",
+      "authors": "N Lohan, S Kumar, V Singh, RP Gupta, G Tiwari",
+      "publication": "Sustainability 17 (5), 2115, 2025",
+      "cited_by": {"value": 15, "link": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=111", "cites_id": "111"},
+      "year": "2025"
+    },
+    {
+      "title": "Validation and diagnostic study of cloudburst events over the Himalayan region using IMDAA and ERA5",
+      "link": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&citation_for_view=yQdDY5QAAAAJ:bbbb",
+      "citation_id": "yQdDY5QAAAAJ:bbbb",
+      "authors": "N Lohan, A Routray, R Kumar, BK Mahala, S Kumar",
+      "publication": "Geomatics, Natural Hazards and Risk 16 (1), 2446589, 2025",
+      "cited_by": {"value": 12, "link": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=222", "cites_id": "222"},
+      "year": "2025"
+    },
+    {
+      "title": "Reorganization of the Spatial Dependence Structure of Indian Summer Monsoon Rainfall Extremes, 1951-2025",
+      "link": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&citation_for_view=yQdDY5QAAAAJ:ffff",
+      "citation_id": "yQdDY5QAAAAJ:ffff",
+      "authors": "N Lohan, S Kumar, FF Ben Hasher, M Zhran",
+      "publication": "Atmosphere 17 (9), 892, 2026",
+      "cited_by": {"value": null, "link": null},
+      "year": "2026"
+    }
+  ],
+  "cited_by": {
+    "table": [
+      {"citations": {"all": 44, "since_2021": 44}},
+      {"h_index": {"all": 4, "since_2021": 4}},
+      {"i10_index": {"all": 2, "since_2021": 2}}
+    ],
+    "graph": [
+      {"year": 2025, "citations": 17},
+      {"year": 2026, "citations": 27}
+    ]
+  }
+}

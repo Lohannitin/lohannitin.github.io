@@ -1,7 +1,10 @@
 """Offline tests for update.py. Run: python -m unittest discover -s .github/scholar -v"""
 
+import contextlib
 import datetime as dt
+import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -25,6 +28,9 @@ class FakeResponse:
     def __init__(self, url, status=200, text=""):
         self.url, self.status_code, self.text = url, status, text
 
+    def json(self):
+        return json.loads(self.text)
+
 
 class FakeSession:
     """Answers robots.txt and profile URLs from a dict; records what was requested."""
@@ -32,7 +38,7 @@ class FakeSession:
     def __init__(self, pages):
         self.pages, self.requested = pages, []
 
-    def get(self, url, timeout=None):
+    def get(self, url, timeout=None, params=None):
         self.requested.append(url)
         answer = self.pages.get(url, (404, ""))
         if isinstance(answer, list):  # successive answers for retries
@@ -80,24 +86,26 @@ Disallow: /citations?*cstart=
         self.assertFalse(U.robots_allows(groups, "/a"))
         self.assertFalse(U.robots_allows(groups, "/b"))
 
-    def test_choose_url_prefers_pagesize_when_allowed(self):
-        session = FakeSession({f"{U.BASE}/robots.txt": (200, self.ROBOTS)})
-        self.assertEqual(U.choose_profile_url(session), U.CANDIDATE_URLS[0])
+    def allowed(self, pages):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return U.allowed_profile_urls(FakeSession(pages))
 
-    def test_choose_url_falls_back_when_pagesize_disallowed(self):
+    def test_allowed_urls_plain_profile_first(self):
+        urls = self.allowed({f"{U.BASE}/robots.txt": (200, self.ROBOTS)})
+        self.assertEqual(urls, [U.PROFILE_URL, U.PROFILE_URL + "&pagesize=100"])
+
+    def test_pagesize_dropped_when_disallowed(self):
         robots = self.ROBOTS + "Disallow: /citations?*pagesize=\n"
-        session = FakeSession({f"{U.BASE}/robots.txt": (200, robots)})
-        self.assertEqual(U.choose_profile_url(session), U.PROFILE_URL)
+        self.assertEqual(self.allowed({f"{U.BASE}/robots.txt": (200, robots)}), [U.PROFILE_URL])
 
-    def test_choose_url_refuses_when_profiles_disallowed(self):
-        session = FakeSession({f"{U.BASE}/robots.txt": (200, "User-agent: *\nDisallow: /citations")})
+    def test_refuses_when_profiles_disallowed(self):
         with self.assertRaises(PermissionError):
-            U.choose_profile_url(session)
+            self.allowed({f"{U.BASE}/robots.txt": (200, "User-agent: *\nDisallow: /citations")})
 
     def test_missing_robots_allows_but_server_error_blocks(self):
-        self.assertEqual(U.choose_profile_url(FakeSession({})), U.CANDIDATE_URLS[0])  # 404
+        self.assertEqual(self.allowed({}), U.CANDIDATE_URLS)  # robots.txt 404
         with self.assertRaises(U.Blocked):
-            U.choose_profile_url(FakeSession({f"{U.BASE}/robots.txt": (503, "")}))
+            self.allowed({f"{U.BASE}/robots.txt": (503, "")})
 
 
 class ParseTests(unittest.TestCase):
@@ -167,18 +175,28 @@ class BlockDetectionTests(unittest.TestCase):
         text = '<table id="gsc_rsb_st"></table><script>var gs_captcha_cb=1;</script>'
         self.assertFalse(U.looks_blocked(FakeResponse(U.PROFILE_URL, 200, text)))
 
-    def test_fetch_retries_then_succeeds(self):
+    def test_server_errors_are_retried(self):
         good = (FIXTURES / "profile_sample.html").read_text(encoding="utf-8")
-        session = FakeSession({U.PROFILE_URL: [(429, ""), (200, good)]})
+        session = FakeSession({U.PROFILE_URL: [(503, ""), (200, good)]})
         with mock.patch.object(U, "RETRY_WAITS", (0, 0)):
             self.assertEqual(U.fetch(session, U.PROFILE_URL).status_code, 200)
         self.assertEqual(len(session.requested), 2)
 
-    def test_fetch_gives_up_with_blocked(self):
+    def test_refusals_are_not_retried(self):
         captcha = (FIXTURES / "captcha.html").read_text(encoding="utf-8")
-        session = FakeSession({U.PROFILE_URL: [(429, ""), (200, captcha), (429, "")]})
-        with mock.patch.object(U, "RETRY_WAITS", (0, 0)), self.assertRaises(U.Blocked):
+        for answer in ((403, "<title>Sorry...</title><p>We're sorry...</p>"), (429, ""), (200, captcha)):
+            session = FakeSession({U.PROFILE_URL: [answer, (200, "should not be requested")]})
+            with mock.patch.object(U, "RETRY_WAITS", (0, 0)), self.assertRaises(U.Blocked) as caught:
+                U.fetch(session, U.PROFILE_URL)
+            self.assertEqual(len(session.requested), 1)
+        self.assertIn("challenge page", str(caught.exception))
+
+    def test_refusal_message_shows_status_and_title(self):
+        session = FakeSession({U.PROFILE_URL: (403, "<html><title>Sorry...</title><body>We're sorry...</body></html>")})
+        with self.assertRaises(U.Blocked) as caught:
             U.fetch(session, U.PROFILE_URL)
+        self.assertIn("HTTP 403", str(caught.exception))
+        self.assertIn("Sorry...", str(caught.exception))
 
 
 class MatchingTests(unittest.TestCase):
@@ -211,6 +229,29 @@ class MatchingTests(unittest.TestCase):
         self.assertEqual(site["publication_count"], 13)
 
 
+class SerpApiTests(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads((FIXTURES / "serpapi_sample.json").read_text(encoding="utf-8"))
+
+    def test_parse(self):
+        profile = U.parse_serpapi(self.data)
+        self.assertEqual(profile["name"], "Nitin Lohan")
+        self.assertEqual(profile["metrics"]["citations"], {"all": 44, "recent": 44})
+        self.assertEqual(profile["metrics"]["i10_index"], {"all": 2, "recent": 2})
+        self.assertEqual(profile["metrics"]["recent_since"], 2021)
+        self.assertEqual(profile["citations_per_year"], [{"year": 2025, "citations": 17}, {"year": 2026, "citations": 27}])
+        first, last = profile["publications"][0], profile["publications"][-1]
+        self.assertEqual(first["venue"], "Sustainability 17 (5), 2115")  # trailing ", 2025" removed
+        self.assertEqual((first["year"], first["citations"]), (2025, 15))
+        self.assertEqual(first["cites_url"], "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=111")
+        self.assertEqual((last["citations"], last["cites_url"]), (0, None))
+
+    def test_missing_table_raises(self):
+        self.data["cited_by"] = {}
+        with self.assertRaises(U.ParseError):
+            U.parse_serpapi(self.data)
+
+
 class WriteDecisionTests(unittest.TestCase):
     def data(self, updated="2026-12-29", citations=44):
         return {"updated": updated, "metrics": {"citations": {"all": citations}}}
@@ -230,9 +271,10 @@ class MainTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_main(self, *extra):
+    def run_main(self, *extra, env=None):
         args = ["--data", str(self.data_path), "--today", TODAY.isoformat(), *extra]
-        with mock.patch("sys.stdout"):
+        self.output = io.StringIO()
+        with mock.patch.dict(os.environ, env or {"SERPAPI_KEY": ""}), contextlib.redirect_stdout(self.output):
             return U.main(args)
 
     def save_existing(self, updated):
@@ -250,34 +292,67 @@ class MainTests(unittest.TestCase):
         self.assertEqual(self.run_main("--html", str(FIXTURES / "profile_sample.html"), "--dry-run"), 0)
         self.assertFalse(self.data_path.exists())
 
-    def test_full_fetch_path_with_fake_network(self):
+    def test_direct_path_reads_plain_profile_only(self):
         good = (FIXTURES / "profile_sample.html").read_text(encoding="utf-8")
-        session = FakeSession({f"{U.BASE}/robots.txt": (200, RobotsTests.ROBOTS), U.CANDIDATE_URLS[0]: (200, good)})
+        session = FakeSession({f"{U.BASE}/robots.txt": (200, RobotsTests.ROBOTS), U.PROFILE_URL: (200, good)})
         with mock.patch.object(U, "make_session", return_value=session):
             self.assertEqual(self.run_main(), 0)
-        self.assertEqual(session.requested, [f"{U.BASE}/robots.txt", U.CANDIDATE_URLS[0]])
+        self.assertEqual(session.requested, [f"{U.BASE}/robots.txt", U.PROFILE_URL])
         self.assertTrue(self.data_path.exists())
+
+    def test_twenty_rows_fetch_the_longer_list(self):
+        good = (FIXTURES / "profile_sample.html").read_text(encoding="utf-8")
+        row_start = good.index('<tr class="gsc_a_tr">')
+        row_end = good.index("</tr>", row_start) + len("</tr>")
+        row = good[row_start:row_end]
+        rows = "".join(row.replace("Analyzing an extreme", f"Paper {i} analyzing an extreme") for i in range(20))
+        twenty = good[:row_start] + rows + good[good.index("</tbody></table>\n</body>"):]
+        session = FakeSession({f"{U.BASE}/robots.txt": (200, RobotsTests.ROBOTS),
+                               U.PROFILE_URL: (200, twenty), U.PROFILE_URL + "&pagesize=100": (200, good)})
+        with mock.patch.object(U, "make_session", return_value=session):
+            self.assertEqual(self.run_main(), 0)
+        self.assertEqual(session.requested[-1], U.PROFILE_URL + "&pagesize=100")
+        self.assertEqual(len(json.loads(self.data_path.read_text(encoding="utf-8"))["publications"]), 7)
 
     def test_blocked_keeps_recent_data(self):
         self.save_existing("2026-12-19")
         before = self.data_path.read_text(encoding="utf-8")
-        with mock.patch.object(U, "choose_profile_url", side_effect=U.Blocked("HTTP 429")), \
+        with mock.patch.object(U, "read_direct", side_effect=U.Blocked("HTTP 403")), \
                 mock.patch.object(U, "make_session"):
             self.assertEqual(self.run_main(), 0)
         self.assertEqual(self.data_path.read_text(encoding="utf-8"), before)
+        self.assertIn("SERPAPI_KEY", self.output.getvalue())  # tells the owner what to do
 
     def test_blocked_with_old_or_missing_data_fails(self):
-        with mock.patch.object(U, "choose_profile_url", side_effect=U.Blocked("HTTP 429")), \
+        with mock.patch.object(U, "read_direct", side_effect=U.Blocked("HTTP 403")), \
                 mock.patch.object(U, "make_session"):
             self.assertEqual(self.run_main(), 1)  # no data at all
             self.save_existing("2026-11-01")
             self.assertEqual(self.run_main(), 1)  # 58 days old
 
     def test_robots_refusal_and_layout_change_fail(self):
-        with mock.patch.object(U, "choose_profile_url", side_effect=PermissionError("disallowed")), \
+        with mock.patch.object(U, "read_direct", side_effect=PermissionError("disallowed")), \
                 mock.patch.object(U, "make_session"):
             self.assertEqual(self.run_main(), 1)
         self.assertEqual(self.run_main("--html", str(FIXTURES / "captcha.html")), 1)
+
+    def test_serpapi_is_used_when_key_is_set_and_key_never_printed(self):
+        payload = (FIXTURES / "serpapi_sample.json").read_text(encoding="utf-8")
+        session = FakeSession({U.SERPAPI_URL: (200, payload)})
+        with mock.patch.object(U, "make_session", return_value=session):
+            self.assertEqual(self.run_main(env={"SERPAPI_KEY": "secret-key-123"}), 0)
+        self.assertEqual(session.requested, [U.SERPAPI_URL])  # Scholar itself is not contacted
+        data = json.loads(self.data_path.read_text(encoding="utf-8"))
+        self.assertEqual(data["site"]["by_id"]["sus2025"]["citations"], 15)
+        self.assertNotIn("secret-key-123", self.output.getvalue())
+
+    def test_serpapi_error_is_reported_without_the_key(self):
+        error = json.dumps({"error": "Invalid API key. Your API key should be here: secret-key-123"})
+        session = FakeSession({U.SERPAPI_URL: (401, error)})
+        with mock.patch.object(U, "make_session", return_value=session):
+            self.assertEqual(self.run_main(env={"SERPAPI_KEY": "secret-key-123"}), 1)
+        self.assertIn("SerpApi HTTP 401", self.output.getvalue())
+        self.assertNotIn("secret-key-123", self.output.getvalue())
 
 
 if __name__ == "__main__":
