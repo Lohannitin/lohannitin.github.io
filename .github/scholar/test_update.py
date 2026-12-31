@@ -17,7 +17,7 @@ import update as U  # noqa: E402
 
 FIXTURES = HERE / "fixtures"
 PUBS_HTML = HERE.parents[1] / "publications.html"
-TODAY = dt.date(2026, 12, 29)
+NOW = dt.datetime(2026, 12, 29, 6, 0, tzinfo=dt.timezone.utc)  # 11:30 in India
 
 
 def sample_profile():
@@ -259,15 +259,17 @@ class SerpApiTests(unittest.TestCase):
             U.parse_serpapi(self.data)
 
 
-class WriteDecisionTests(unittest.TestCase):
-    def data(self, updated="2026-12-29", citations=44):
-        return {"updated": updated, "metrics": {"citations": {"all": citations}}}
+class SyncDateTests(unittest.TestCase):
+    def test_last_sync_prefers_the_timestamp_and_reads_older_files(self):
+        self.assertEqual(U.last_sync({"checked_at": "2026-12-31T07:20:11Z", "updated": "2026-12-29"}),
+                         dt.datetime(2026, 12, 31, 7, 20, 11, tzinfo=dt.timezone.utc))
+        self.assertEqual(U.india_day(U.last_sync({"updated": "2026-12-29"})), dt.date(2026, 12, 29))
+        self.assertIsNone(U.last_sync(None))
+        self.assertIsNone(U.last_sync({"checked_at": "nonsense"}))
 
-    def test_rules(self):
-        self.assertTrue(U.should_write(self.data(), None, TODAY))
-        self.assertFalse(U.should_write(self.data(), self.data("2026-12-25"), TODAY))
-        self.assertTrue(U.should_write(self.data(), self.data("2026-12-22"), TODAY))  # weekly refresh
-        self.assertTrue(U.should_write(self.data(citations=45), self.data("2026-12-28"), TODAY))
+    def test_the_day_follows_indian_time(self):
+        self.assertEqual(U.india_day(dt.datetime(2026, 12, 29, 18, 29, tzinfo=dt.timezone.utc)), dt.date(2026, 12, 29))
+        self.assertEqual(U.india_day(dt.datetime(2026, 12, 29, 18, 30, tzinfo=dt.timezone.utc)), dt.date(2026, 12, 30))
 
 
 class MainTests(unittest.TestCase):
@@ -278,22 +280,60 @@ class MainTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_main(self, *extra, env=None):
-        args = ["--data", str(self.data_path), "--today", TODAY.isoformat(), *extra]
+    def run_main(self, *extra, env=None, now=NOW):
+        args = ["--data", str(self.data_path), "--now", now.isoformat(), *extra]
         self.output = io.StringIO()
         with mock.patch.dict(os.environ, env or {"SERPAPI_KEY": ""}), contextlib.redirect_stdout(self.output):
             return U.main(args)
 
-    def save_existing(self, updated):
-        self.data_path.write_text(json.dumps({"updated": updated, "metrics": {}}), encoding="utf-8")
+    def save_existing(self, checked_at):
+        self.data_path.write_text(json.dumps({"checked_at": checked_at, "updated": checked_at[:10], "metrics": {}}),
+                                  encoding="utf-8")
+
+    def saved(self):
+        return json.loads(self.data_path.read_text(encoding="utf-8"))
 
     def test_writes_json_from_saved_page(self):
         self.assertEqual(self.run_main("--html", str(FIXTURES / "profile_sample.html")), 0)
         data = json.loads(self.data_path.read_text(encoding="utf-8"))
+        self.assertEqual(data["checked_at"], "2026-12-29T06:00:00Z")
         self.assertEqual(data["updated"], "2026-12-29")
         self.assertEqual(data["metrics"]["h_index"]["all"], 4)
         self.assertEqual(data["site"]["by_id"]["sus2025"]["citations"], 20)
         self.assertEqual(data["publications"][0]["site_id"], "sus2025")
+
+    def test_unchanged_day_still_moves_the_sync_time(self):
+        page = ("--html", str(FIXTURES / "profile_sample.html"))
+        self.run_main(*page)
+        self.assertEqual(self.run_main(*page, now=NOW + dt.timedelta(days=2)), 0)
+        self.assertEqual(self.saved()["checked_at"], "2026-12-31T06:00:00Z")
+        self.assertEqual(self.saved()["updated"], "2026-12-29")  # the numbers did not move
+        self.assertIn("no change since 2026-12-29", self.output.getvalue())
+
+    def test_changed_numbers_move_both_dates(self):
+        page = ("--html", str(FIXTURES / "profile_sample.html"))
+        self.run_main(*page)
+        older = self.saved()
+        older["metrics"]["citations"]["all"] = 43
+        self.data_path.write_text(json.dumps(older), encoding="utf-8")
+        self.run_main(*page, now=NOW + dt.timedelta(days=2))
+        self.assertEqual(self.saved()["updated"], "2026-12-31")
+        self.assertIn("data changed", self.output.getvalue())
+
+    def test_second_scheduled_run_of_a_day_contacts_nobody(self):
+        self.save_existing("2026-12-29T01:30:00Z")
+        before = self.data_path.read_text(encoding="utf-8")
+        with mock.patch.object(U, "make_session", side_effect=AssertionError("no request expected")):
+            self.assertEqual(self.run_main("--skip-if-synced-today", env={"SERPAPI_KEY": "k"}), 0)
+        self.assertEqual(self.data_path.read_text(encoding="utf-8"), before)
+        self.assertIn("Already synced today, at 29 Dec 2026, 07:00 IST", self.output.getvalue())
+
+    def test_scheduled_run_syncs_on_a_new_indian_day(self):
+        self.save_existing("2026-12-29T01:30:00Z")
+        next_day = dt.datetime(2026, 12, 29, 18, 45, tzinfo=dt.timezone.utc)  # 00:15 on 30 Dec in India
+        self.assertEqual(self.run_main("--skip-if-synced-today", "--html", str(FIXTURES / "profile_sample.html"),
+                                       now=next_day), 0)
+        self.assertEqual(self.saved()["checked_at"], "2026-12-29T18:45:00Z")
 
     def test_dry_run_writes_nothing(self):
         self.assertEqual(self.run_main("--html", str(FIXTURES / "profile_sample.html"), "--dry-run"), 0)
@@ -322,7 +362,7 @@ class MainTests(unittest.TestCase):
         self.assertEqual(len(json.loads(self.data_path.read_text(encoding="utf-8"))["publications"]), 7)
 
     def test_blocked_keeps_recent_data(self):
-        self.save_existing("2026-12-19")
+        self.save_existing("2026-12-26T06:00:00Z")  # 3 days ago
         before = self.data_path.read_text(encoding="utf-8")
         with mock.patch.object(U, "read_direct", side_effect=U.Blocked("HTTP 403")), \
                 mock.patch.object(U, "make_session"):
@@ -334,8 +374,9 @@ class MainTests(unittest.TestCase):
         with mock.patch.object(U, "read_direct", side_effect=U.Blocked("HTTP 403")), \
                 mock.patch.object(U, "make_session"):
             self.assertEqual(self.run_main(), 1)  # no data at all
-            self.save_existing("2026-11-01")
-            self.assertEqual(self.run_main(), 1)  # 58 days old
+            self.save_existing("2026-12-25T06:00:00Z")
+            self.assertEqual(self.run_main(), 1)  # 4 days ago
+            self.assertIn("The last sync was 4 days ago", self.output.getvalue())
 
     def test_robots_refusal_and_layout_change_fail(self):
         with mock.patch.object(U, "read_direct", side_effect=PermissionError("disallowed")), \

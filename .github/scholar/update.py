@@ -17,13 +17,18 @@ Where the data comes from:
   CAPTCHA) is respected: no retries, no workarounds.
 
 How it behaves:
-- If the source refuses or fails, the previous data is kept. The run fails only
-  once the data is more than MAX_STALE_DAYS old, so a short outage stays quiet
-  but a long one shows up as a failed workflow run.
+- Every successful read is saved with its time ("checked_at"), so the site can
+  show when it was last synced even if no number moved. "updated" is the day the
+  data last changed.
+- With --skip-if-synced-today the script stops before contacting any server if
+  the data was already read today (Indian time). The workflow starts several
+  times a day because GitHub delays or drops scheduled runs; this keeps it to
+  one read, and one SerpApi search, per day.
+- If the source refuses or fails, the previous data is kept. The run fails once
+  the last successful read is more than MAX_STALE_DAYS days ago, so a short
+  outage stays quiet but a longer one shows up as a failed workflow run.
 - If the page loads but its layout is not what the parser expects, the run
   fails and prints diagnostics, because the parser then needs updating.
-- The JSON is rewritten only when the data changed, or at least every
-  HEARTBEAT_DAYS days so the date on the site stays current.
 
 Usage:
   python .github/scholar/update.py             # fetch and update the JSON
@@ -60,8 +65,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = REPO_ROOT / "assets" / "data" / "scholar.json"
 PUBS_HTML = REPO_ROOT / "publications.html"
 
-HEARTBEAT_DAYS = 7
-MAX_STALE_DAYS = 30
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))  # "today" means the day in India
+MAX_STALE_DAYS = 3
 RETRY_WAITS = (20, 60)  # seconds between attempts after a network or server error
 RETRYABLE_STATUS = {500, 502, 503, 504}
 USER_AGENT = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -462,18 +467,31 @@ def link_to_site(publications: list[dict], cards: list[dict]) -> dict:
 
 # --------------------------------------------------------------------------- output
 
-def build_data(profile: dict, cards: list[dict], today: dt.date) -> dict:
+def build_data(profile: dict, cards: list[dict], now: dt.datetime, existing: dict | None) -> dict:
     site = link_to_site(profile["publications"], cards)
-    return {
+    data = {
         "source": "Google Scholar",
         "profile_url": PROFILE_URL,
-        "updated": today.isoformat(),
+        "checked_at": now.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "updated": india_day(now).isoformat(),
         "profile": {"name": profile["name"], "affiliation": profile["affiliation"]},
         "metrics": profile["metrics"],
         "citations_per_year": profile["citations_per_year"],
         "publications": profile["publications"],
         "site": site,
     }
+    if existing and existing.get("updated") and content_of(data) == content_of(existing):
+        data["updated"] = existing["updated"]  # nothing moved: keep the day of the last change
+    return data
+
+
+def content_of(data: dict) -> dict:
+    """The data without its dates."""
+    return {k: v for k, v in data.items() if k not in ("checked_at", "updated")}
+
+
+def india_day(moment: dt.datetime) -> dt.date:
+    return moment.astimezone(IST).date()
 
 
 def load_existing(path: Path) -> dict | None:
@@ -483,27 +501,29 @@ def load_existing(path: Path) -> dict | None:
         return None
 
 
-def age_in_days(existing: dict | None, today: dt.date) -> int | None:
+def last_sync(existing: dict | None) -> dt.datetime | None:
+    """When the saved data was last read. Files from before "checked_at" only have a day."""
+    if not existing:
+        return None
     try:
-        return (today - dt.date.fromisoformat(existing["updated"])).days  # type: ignore[index]
-    except (TypeError, KeyError, ValueError):
+        return dt.datetime.fromisoformat(existing["checked_at"])
+    except (KeyError, TypeError, ValueError):
+        pass
+    try:
+        return dt.datetime.combine(dt.date.fromisoformat(existing["updated"]), dt.time(), IST)
+    except (KeyError, TypeError, ValueError):
         return None
 
 
-def should_write(new: dict, existing: dict | None, today: dt.date) -> bool:
-    if existing is None:
-        return True
-    strip = lambda d: {k: v for k, v in d.items() if k != "updated"}
-    if strip(new) != strip(existing):
-        return True
-    age = age_in_days(existing, today)
-    return age is None or age >= HEARTBEAT_DAYS
+def in_india(moment: dt.datetime) -> str:
+    return moment.astimezone(IST).strftime("%d %b %Y, %H:%M IST")
 
 
 def summary_lines(data: dict) -> list[str]:
     m = data["metrics"]
     site = data["site"]
     lines = [
+        f"Synced {in_india(dt.datetime.fromisoformat(data['checked_at']))}; data last changed {data['updated']}",
         f"Profile: {data['profile']['name']} ({data['profile']['affiliation']})",
         f"Citations {m['citations']['all']} (since {m['recent_since']}: {m['citations']['recent']}), "
         f"h-index {m['h_index']['all']}, i10-index {m['i10_index']['all']}",
@@ -538,10 +558,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--serpapi-json", type=Path, help="parse a saved SerpApi response instead of fetching")
     parser.add_argument("--pubs-html", type=Path, default=PUBS_HTML)
     parser.add_argument("--data", type=Path, default=DATA_PATH)
-    parser.add_argument("--today", type=dt.date.fromisoformat, default=dt.datetime.now(dt.timezone.utc).date())
+    parser.add_argument("--skip-if-synced-today", action="store_true",
+                        help="stop at once if the data was already read today (Indian time)")
+    parser.add_argument("--now", type=dt.datetime.fromisoformat, default=dt.datetime.now(dt.timezone.utc))
     args = parser.parse_args(argv)
 
     existing = load_existing(args.data)
+    synced = last_sync(existing)
+    if args.skip_if_synced_today and synced and india_day(synced) == india_day(args.now):
+        annotate("notice", f"Already synced today, at {in_india(synced)}. Nothing to do.", "Google Scholar data")
+        return 0
     key = os.environ.get("SERPAPI_KEY", "").strip()
     try:
         if args.html:
@@ -560,15 +586,16 @@ def main(argv: list[str] | None = None) -> int:
         if EXPECTED_NAME.lower() not in profile["name"].lower():
             raise ParseError(f"unexpected profile name {profile['name']!r}")
     except Blocked as exc:
-        age = age_in_days(existing, args.today)
+        age = (india_day(args.now) - india_day(synced)).days if synced else None
         hint = "" if key else (" Google Scholar refuses requests from GitHub's servers; add a SERPAPI_KEY "
                                "repository secret to read the profile through SerpApi instead.")
         if age is None or age > MAX_STALE_DAYS:
-            annotate("error", f"Could not read the profile ({exc}) and the saved data is "
-                              f"{'missing' if age is None else f'{age} days old'}.{hint}", "Scholar blocked")
+            annotate("error", f"Could not read the profile ({exc}). "
+                              f"{'There is no saved data yet' if age is None else f'The last sync was {age} days ago'}."
+                              f"{hint}", "Scholar blocked")
             return 1
-        annotate("warning", f"Could not read the profile ({exc}); keeping data from "
-                            f"{existing['updated']} ({age} days old).{hint}", "Scholar blocked")
+        annotate("warning", f"Could not read the profile ({exc}); keeping the data synced on "
+                            f"{in_india(synced)}.{hint}", "Scholar blocked")
         return 0
     except PermissionError as exc:
         annotate("error", str(exc), "robots.txt")
@@ -578,7 +605,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     cards = site_cards(args.pubs_html.read_text(encoding="utf-8"))
-    data = build_data(profile, cards, args.today)
+    data = build_data(profile, cards, args.now, existing)
     lines = summary_lines(data)
     print(f"Fetched {source}")
     for line in lines:
@@ -588,14 +615,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         write_step_summary(lines, "dry run (nothing written)")
         return 0
-    if should_write(data, existing, args.today):
-        args.data.parent.mkdir(parents=True, exist_ok=True)
-        args.data.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        write_step_summary(lines, f"saved to {args.data.relative_to(REPO_ROOT) if args.data.is_relative_to(REPO_ROOT) else args.data}")
-        print(f"Wrote {args.data}")
-    else:
-        write_step_summary(lines, "no change")
-        print("No change; data file left as it is.")
+    args.data.parent.mkdir(parents=True, exist_ok=True)
+    args.data.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    changed = existing is None or content_of(data) != content_of(existing)
+    status = "synced, data changed" if changed else f"synced, no change since {data['updated']}"
+    write_step_summary(lines, status)
+    print(f"{status}; wrote {args.data}")
     return 0
 
 
