@@ -1,15 +1,16 @@
 {
   "source": "Google Scholar",
   "profile_url": "https://scholar.google.com/citations?user=yQdDY5QAAAAJ&hl=en",
-  "updated": "2026-12-29",
+  "checked_at": "2026-12-31T07:17:34Z",
+  "updated": "2026-12-31",
   "profile": {
     "name": "Nitin Lohan",
     "affiliation": "Department of Earth and Atmospheric Sciences, National Institute of Technology Rourkela, India"
   },
   "metrics": {
     "citations": {
-      "all": 52,
-      "recent": 52
+      "all": 51,
+      "recent": 51
     },
     "h_index": {
       "all": 3,
@@ -28,7 +29,7 @@
     },
     {
       "year": 2026,
-      "citations": 35
+      "citations": 34
     }
   ],
   "publications": [
@@ -47,7 +48,7 @@
       "authors": "N Lohan, A Routray, R Kumar, BK Mahala, S Kumar",
       "venue": "Geomatics, Natural Hazards and Risk 16 (1), 2446589",
       "year": 2025,
-      "citations": 17,
+      "citations": 16,
       "url": "https://scholar.google.com/citations?view_op=view_citation&hl=en&user=yQdDY5QAAAAJ&pagesize=100&citation_for_view=yQdDY5QAAAAJ:2osOgNQ5qMEC",
       "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=10960145688406068062",
       "site_id": "gnhr2025"
@@ -231,7 +232,7 @@
         "entries": 1
       },
       "gnhr2025": {
-        "citations": 17,
+        "citations": 16,
         "cites_url": "https://scholar.google.com/scholar?oi=bibs&hl=en&cites=10960145688406068062",
         "entries": 1
       },
