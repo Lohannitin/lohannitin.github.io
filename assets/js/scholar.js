@@ -35,6 +35,16 @@
     return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   }
 
+  // "31 Dec 2026, 12:50 pm IST": when the data was last read, in Indian time.
+  function formatSync(iso) {
+    var date = new Date(iso);
+    if (!iso || isNaN(date.getTime())) return null;
+    return date.toLocaleString('en-GB', {
+      day: 'numeric', month: 'short', year: 'numeric',
+      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata'
+    }) + ' IST';
+  }
+
   // Only links into Google Scholar are used; anything else is dropped.
   function scholarUrl(url) {
     return typeof url === 'string' && url.indexOf(SCHOLAR) === 0 ? url : null;
@@ -59,6 +69,7 @@
       h_index: formatCount(metrics.h_index && metrics.h_index.all),
       i10_index: formatCount(metrics.i10_index && metrics.i10_index.all),
       publication_count: formatCount(site.publication_count),
+      synced: formatSync(data.checked_at),
       updated: data.updated ? formatDate(data.updated) : null
     };
     document.querySelectorAll('[data-scholar]').forEach(function (node) {

@@ -6,7 +6,10 @@ name: Update Google Scholar stats
 
 on:
   schedule:
-    - cron: "23 1 * * *"  # every day at 01:23 UTC (06:53 IST)
+    # One sync a day, with three chances to get it. GitHub often starts scheduled
+    # runs hours late and sometimes drops one. The first run that succeeds does the
+    # day's sync; later runs that day stop without using a SerpApi search.
+    - cron: "23 1,9,17 * * *"  # 06:53, 14:53 and 22:53 IST
   workflow_dispatch:
   push:
     branches: [main]
@@ -50,7 +53,10 @@ jobs:
           # Optional. With a SerpApi key the profile is read through SerpApi, because
           # Google Scholar refuses requests from GitHub's servers.
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
-        run: python .github/scholar/update.py ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
+        run: >-
+          python .github/scholar/update.py
+          ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
+          ${{ github.event_name == 'schedule' && '--skip-if-synced-today' || '' }}
 
       - name: Commit the new data
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -62,7 +68,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Update Google Scholar stats"
+          git commit -m "Sync Google Scholar stats"
           for attempt in 1 2 3; do
             git push && exit 0
             git pull --rebase origin main
